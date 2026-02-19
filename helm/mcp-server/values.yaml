@@ -1,0 +1,28 @@
+replicaCount: 1
+
+image:
+  repository: k8s-tooling/mcp-server
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+env:
+  AWS_REGION: us-east-1
+  CLUSTER_NAME: local
+  READ_ONLY_MODE: "true"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}

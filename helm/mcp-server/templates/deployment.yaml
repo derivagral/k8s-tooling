@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mcp-server.fullname" . }}
+  labels:
+    app.kubernetes.io/name: {{ include "mcp-server.name" . }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "mcp-server.name" . }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "mcp-server.name" . }}
+    spec:
+      serviceAccountName: {{ include "mcp-server.serviceAccountName" . }}
+      containers:
+        - name: mcp-server
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: AWS_REGION
+              value: {{ .Values.env.AWS_REGION | quote }}
+            - name: CLUSTER_NAME
+              value: {{ .Values.env.CLUSTER_NAME | quote }}
+            - name: READ_ONLY_MODE
+              value: {{ .Values.env.READ_ONLY_MODE | quote }}
+          ports:
+            - containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 8080
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

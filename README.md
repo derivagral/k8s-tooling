@@ -6,8 +6,8 @@ Reference repository layout for a **compliance-aware, local development harness*
 
 - Private connectivity to AWS services (VPN + VPC endpoints).
 - Least-privilege IAM roles for read-only cluster and observability inspection.
-- Terraform for cloud/network/IAM setup.
-- Helm for in-cluster deployment.
+- Terraform for cloud/network/IAM setup, including IRSA bindings.
+- Helm for in-cluster deployment with service account annotation support.
 - MCP-compatible app service (JavaScript/Fastify) that can later host richer tools.
 - Local development without requiring a personal EKS cluster on day one.
 
@@ -22,17 +22,26 @@ Reference repository layout for a **compliance-aware, local development harness*
 
 ```text
 .
-├── app/                    # MCP-compatible service (Fastify + Bedrock client adapters)
+├── app/                    # MCP-compatible service (Fastify + Bedrock/k8s/CW adapters)
+│   └── src/
+│       ├── server.js       # Routes and plugin registration
+│       └── lib/
+│           ├── bedrock.js      # AWS SDK v3 Bedrock Runtime client
+│           ├── cloudwatch.js   # CloudWatch Logs Insights + metrics adapter
+│           ├── kubernetes.js   # Kubernetes client-node adapter (pods, deploys, summary)
+│           ├── config.js       # Environment config loader
+│           └── request-context.js  # Correlation ID / request context plugin
 ├── helm/
 │   └── mcp-server/         # Helm chart for deployment into k8s
 ├── terraform/
 │   ├── envs/
 │   │   └── dev/            # Composition layer per environment
 │   └── modules/
-│       ├── bedrock_access/ # IAM + endpoint policy shape for Bedrock access
-│       ├── observability_ro/# Read-only policy docs for CW/ELK style integrations
+│       ├── irsa/           # IRSA role + OIDC trust policy + policy attachment
+│       ├── bedrock_access/ # IAM policy for Bedrock model invocation
+│       ├── observability_ro/ # Read-only policies for CW metrics/logs/X-Ray
 │       └── vpc_endpoints/  # Interface endpoints + SG rules
-└── localsetup/             # k3d/minikube bootstrap guidance
+└── localsetup/             # k3d/minikube bootstrap guidance + tool install
 ```
 
 ## Cluster choice for early work
@@ -50,21 +59,27 @@ Reference repository layout for a **compliance-aware, local development harness*
 - Use per-tool audit logs: who invoked which MCP tool, against which cluster context.
 - Isolate production credentials from local dev with short-lived role assumption.
 
-## Current status/debug story (MCP service)
+## Current API surface (MCP service)
 
-The app includes:
+The app exposes:
 
-- `GET /healthz` for k8s probes.
-- `GET /status` for effective runtime config and dependency readiness.
-- `POST /tools/cluster-summary` placeholder for Kubernetes/observability synthesis.
-- `POST /tools/bedrock-test` placeholder showing where Bedrock invoke wiring lives.
+- `GET /healthz` — k8s liveness probe.
+- `GET /status` — effective runtime config and dependency readiness.
+- `POST /tools/cluster-summary` — Kubernetes namespace/pod summary.
+- `POST /tools/pods` — list pods in a namespace (`{ "namespace": "default" }`).
+- `POST /tools/deployments` — list deployments in a namespace.
+- `POST /tools/cw-log-groups` — list CloudWatch log groups.
+- `POST /tools/cw-insights-query` — run a CloudWatch Logs Insights query.
+- `POST /tools/cw-metrics` — fetch CloudWatch metric data points.
+- `POST /tools/bedrock-test` — smoke-test Bedrock connectivity.
+- `POST /tools/bedrock-invoke` — invoke a Bedrock model with messages.
 
-This gives a clean thread for tracing authentication, config, and backend reachability before adding full tool execution.
+All requests carry a correlation ID (`X-Request-Id`) through structured JSON logs.
 
 ## Next steps
 
-1. Flesh Terraform modules to your account/network patterns.
-2. Add IRSA role and service account annotation in Helm values.
-3. Implement AWS SDK v3 Bedrock client in `app/src/lib/bedrock.js`.
-4. Add kubernetes + cloudwatch query adapters under `app/src/lib/`.
-5. Add request-level correlation IDs and structured JSON logs.
+1. Flesh Terraform modules to your account/network patterns (VPC, subnets, etc.).
+2. Wire ELK/OpenSearch read access via API — initial shape in observability module.
+3. Build MCP tool descriptors so the harness can advertise tools to an MCP client.
+4. Add input sanitization and identifier redaction before LLM prompts.
+5. Add integration tests against k3d for chart lifecycle validation.

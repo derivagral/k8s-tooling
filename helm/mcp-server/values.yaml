@@ -26,3 +26,12 @@ serviceAccount:
   create: true
   name: ""
   annotations: {}
+  # For IRSA, set this to the Terraform irsa_role_arn output:
+  #   annotations:
+  #     eks.amazonaws.com/role-arn: arn:aws:iam::<ACCOUNT>:role/mcp-irsa-mcp-mcp-server
+
+podAnnotations: {}
+
+nodeSelector: {}
+
+tolerations: []

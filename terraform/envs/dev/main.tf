@@ -32,3 +32,25 @@ module "observability_ro" {
 
   role_name = var.observability_role_name
 }
+
+# IRSA role — single role bound to the MCP service account, with
+# both Bedrock and observability policies attached.
+module "irsa" {
+  source = "../../modules/irsa"
+
+  cluster_name         = var.eks_cluster_name
+  oidc_provider_arn    = var.eks_oidc_provider_arn
+  oidc_provider_url    = var.eks_oidc_provider_url
+  namespace            = var.mcp_namespace
+  service_account_name = var.mcp_service_account
+
+  policy_arns = [
+    module.bedrock_access.policy_arn,
+    module.observability_ro.policy_arn,
+  ]
+}
+
+output "irsa_role_arn" {
+  description = "Role ARN to set as eks.amazonaws.com/role-arn annotation on the k8s service account"
+  value       = module.irsa.role_arn
+}
